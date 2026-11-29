@@ -13,22 +13,42 @@
 
 ## Por qué specboot
 
-Trabajar con agentes y desarrollo guiado por specs suele llenar el repositorio de `CLAUDE.md`, `.cursor/`, `openspec/` y skills copiadas. En un proyecto de cliente eso no siempre es aceptable, y cada repositorio termina con su propia versión de las reglas.
+Los flujos con agentes suelen llenar el repo de `CLAUDE.md`, `.cursor/`, `openspec/` y skills copiadas. En un cliente eso no siempre es aceptable, y cada máquina termina con su propia versión de las reglas.
 
-specboot separa las tres cosas: las **skills** se instalan una vez por máquina, las **specs y estándares** van a un store privado por cliente y el **código** va al repositorio del cliente. Los cuatro agentes leen las mismas skills, y cada comando de OpenSpec dispara solo las skills de proceso que le corresponden: planificación, diff mínimo, commits revisables y quality gate.
+specboot separa **skills** (máquina), **specs/estándares** (store privado) y **código** (repo del cliente). Los cuatro agentes comparten las mismas skills; OpenSpec dispara planificación, diff mínimo, commits revisables y quality gate. Sirve en brownfield (`map`), greenfield (`prescribe`) y épicas (`specboot-plan`).
 
-Sirve para proyectos existentes, donde los estándares se observan del código, y para proyectos nuevos, donde se prescriben desde tus documentos y skills.
+`specboot install` añade el pack de eficiencia — **ponytail**, **codegraph**, **rtk**, **Headroom**, **caveman** — para menos tokens, diffs más chicos y menos exploración a ciegas (`SPECBOOT_SKIP_EFFICIENCY=1` lo omite).
 
 ## Cómo funciona
 
-```
- Tu máquina                          Store privado (git)              Repositorio del cliente
- ──────────                          ───────────────────              ───────────────────────
- ~/.specboot/        (arnés)         ~/.specboot-data/stores/<cliente>/
-   skills, CLI, plantillas             openspec/                 ◄──── openspec   (enlace, oculto a git)
- ~/.claude/skills ┐                      specs/, changes/              docs/      (oculta a git por defecto)
- ~/.agents/skills ┘ enlaces              standards/                    código     (lo único que se versiona)
- regla global de cada agente           docs/ (respaldo)
+```mermaid
+flowchart LR
+  subgraph machine["Tu máquina"]
+    direction TB
+    harness["~/.specboot/<br/>arnés: skills, CLI, plantillas"]
+    agentLinks["~/.claude/skills + ~/.agents/skills<br/>enlaces + regla global"]
+    harness --> agentLinks
+  end
+
+  subgraph store["Store privado (git)"]
+    direction TB
+    storeRoot["~/.specboot-data/stores/{cliente}/"]
+    openspecStore["openspec/<br/>specs/, changes/, standards/"]
+    docsBackup["docs/ respaldo"]
+    storeRoot --> openspecStore
+    storeRoot --> docsBackup
+  end
+
+  subgraph client["Repositorio del cliente"]
+    direction TB
+    openspecLink["openspec/ enlace · oculto a git"]
+    docsLocal["docs/ oculta a git por defecto"]
+    codeOnly["código · lo único que se versiona"]
+  end
+
+  agentLinks -.->|usan| openspecLink
+  openspecStore -.->|symlink| openspecLink
+  docsBackup -.->|opcional| docsLocal
 ```
 
 | Pieza | Dónde vive | Qué es |
